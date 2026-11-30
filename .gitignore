@@ -1,0 +1,16 @@
+# Python / IDE
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local measurement data, trained models, and logs
+measurement/data/
+measurement/*.joblib
+*.tmp
+*.log
