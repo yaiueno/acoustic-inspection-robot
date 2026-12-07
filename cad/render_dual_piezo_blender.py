@@ -1,10 +1,10 @@
 """
-Blender Cycles CUDA (RTX 4060 + OpenImageDenoise) Renderer for Dual-Piezo 2-Way Robot.
+Blender Cycles CUDA (RTX 4060 + OpenImageDenoise) Renderer for Dual-Piezo 2-Way Rev.2 Robot.
 
-Renders silky-smooth, zero-noise studio video & still frame showing:
-  - Fixed single-MG90S stand + wide 20 mm arm
-  - Ch2 Impact-Force Piezo integrated into hammer head (amber pulse on hit)
-  - Ch1 Vibration-Isolated Bottom Piezo stage (cyan acoustic wave response)
+Renders studio hero still & 96-frame (4.0 s @ 24 fps, 1280x720) video in full Cycles CUDA GPU showing:
+  - Strategic 28-hole M3 grid base + fixed single-MG90S stand + 14 mm striker arm
+  - Ch2 Impact-Force Piezo integrated into solid-backed Ø31 cup hammer (amber pulse on hit)
+  - Ch1 Vibration-Isolated Bottom Piezo stage with Ø55/65/70 rings (cyan acoustic wave response)
   - Crystal-clear Cycles transmissive glass beaker + water
 
 Outputs:
@@ -15,6 +15,7 @@ Outputs:
 
 from __future__ import annotations
 
+import argparse
 import math
 import shutil
 import subprocess
@@ -186,16 +187,16 @@ def setup_scene(asm_dir: Path):
             imported[sid].location = -stk_vec
 
     # --- 2-Way Piezo Visual Pulse Rings ---
-    # Ch2 Hammer Piezo Force Pulse (amber ring on hammer face, parented to StrikerPivot)
+    # Ch2 Hammer Piezo Force Pulse (amber ring on Ø31 hammer face X=11.0 / bumper X=12.5, parented to StrikerPivot)
     bpy.ops.mesh.primitive_torus_add(
-        major_radius=15.0, minor_radius=0.75, major_segments=64, minor_segments=16,
-        location=(11.8, -25.0, 43.0), rotation=(0.0, math.radians(90.0), 0.0)
+        major_radius=14.5, minor_radius=0.75, major_segments=64, minor_segments=16,
+        location=(11.4, -25.0, 43.0), rotation=(0.0, math.radians(90.0), 0.0)
     )
     ch2_ring = bpy.context.active_object
     ch2_ring.name = "Ch2ForcePulse"
     ch2_ring.data.materials.append(make_emissive_material("Mat_Ch2Pulse", (1.0, 0.68, 0.18), 8.0))
     ch2_ring.parent = stk_pivot
-    ch2_ring.location = Vector((11.8, -25.0, 43.0)) - stk_vec
+    ch2_ring.location = Vector((11.4, -25.0, 43.0)) - stk_vec
     ch2_ring.hide_render = True
 
     # Ch1 Acoustic Response Ripples (cyan rings on beaker & bottom sensing plate)
@@ -289,12 +290,12 @@ def setup_scene(asm_dir: Path):
             ring.hide_render = True
             ring.keyframe_insert(data_path="hide_render", frame=f1 + 1)
 
-    # Smooth orbital camera showing arm, Ch2 hammer piezo, Ch1 bottom piezo stage, and 14x14 grid plate
+    # Smooth orbital camera showing 14 mm arm, Ø31 Ch2 hammer piezo, Ch1 bottom piezo stage, and 28-hole M3 grid plate
     cam_keys = [
         (1,  (-175.0, -215.0, 178.0)),
-        (26, (-135.0, -225.0, 170.0)),   # Hero view: full 14x14 grid plate + beaker + Ch2/Ch1 piezos
-        (52, (115.0,  -235.0, 165.0)),   # Front-right view showing cup & bottom sensing stage
-        (76, (195.0,   160.0, 185.0)),   # Rear-right view showing wide arm & wire groove
+        (26, (-135.0, -225.0, 170.0)),   # Hero view: 28-hole grid plate + beaker + Ch2/Ch1 piezos
+        (52, (115.0,  -235.0, 165.0)),   # Front-right view showing Ø31 cup & bottom sensing stage
+        (76, (195.0,   160.0, 185.0)),   # Rear-right view showing 14 mm arm & wire groove
         (96, (-175.0, -215.0, 178.0)),
     ]
     for f, loc in cam_keys:
@@ -304,8 +305,8 @@ def setup_scene(asm_dir: Path):
     return scene
 
 
-def configure_cycles_rtx4060(scene, test_png: Path):
-    """Strictly enable RTX 4060 CUDA + OpenImageDenoise (zero sandstorm noise)."""
+def configure_cycles_rtx4060(scene, samples: int) -> list[str]:
+    """Strictly enable RTX 4060 CUDA + OpenImageDenoise for Cycles still & animation."""
     scene.render.engine = "CYCLES"
     prefs = bpy.context.preferences.addons["cycles"].preferences
     prefs.compute_device_type = "CUDA"
@@ -319,7 +320,7 @@ def configure_cycles_rtx4060(scene, test_png: Path):
     assert enabled, "No CUDA GPU device enabled!"
 
     scene.cycles.device = "GPU"
-    scene.cycles.samples = 24
+    scene.cycles.samples = samples
     if hasattr(scene.cycles, "use_adaptive_sampling"):
         scene.cycles.use_adaptive_sampling = True
         scene.cycles.adaptive_threshold = 0.03
@@ -334,58 +335,17 @@ def configure_cycles_rtx4060(scene, test_png: Path):
     scene.cycles.glossy_bounces = 3
     scene.cycles.transmission_bounces = 4
     scene.cycles.transparent_max_bounces = 6
+    if hasattr(scene.render, "use_persistent_data"):
+        scene.render.use_persistent_data = False
+    if hasattr(scene.render, "use_motion_blur"):
+        scene.render.use_motion_blur = False
 
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
     scene.render.resolution_percentage = 100
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.filepath = str(test_png)
-    scene.frame_set(26)
 
     assert scene.render.engine == "CYCLES" and scene.cycles.device == "GPU"
-    print(f"Rendering Cycles CUDA GPU hero still on {enabled} (24 adaptive samples + OpenImageDenoise)...")
-    bpy.ops.render.render(write_still=True)
-    assert test_png.exists() and test_png.stat().st_size > 5000, "Hero still render failed"
-
-
-def switch_to_clean_eevee_video(scene, check_png: Path):
-    """Switch to RTX 4060 EEVEE with BLENDED transparency & raytracing OFF (zero sandstorm, ~20s total)."""
-    engines_enum = [e.identifier for e in scene.render.bl_rna.properties["engine"].enum_items]
-    eevee_id = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines_enum else "BLENDER_EEVEE"
-    scene.render.engine = eevee_id
-    scene.render.resolution_x = 1280
-    scene.render.resolution_y = 720
-    scene.render.resolution_percentage = 100
-
-    if hasattr(scene, "eevee"):
-        if hasattr(scene.eevee, "taa_render_samples"):
-            scene.eevee.taa_render_samples = 32
-        if hasattr(scene.eevee, "use_raytracing"):
-            scene.eevee.use_raytracing = False
-
-    alpha_overrides = {
-        "Mat_v_beaker": 0.22,
-        "Mat_Water": 0.42,
-        "Mat_v_bumper": 0.60,
-    }
-    for mat_name, alpha_val in alpha_overrides.items():
-        mat = bpy.data.materials.get(mat_name)
-        if not mat:
-            continue
-        if hasattr(mat, "surface_render_method"):
-            mat.surface_render_method = "BLENDED"
-        if hasattr(mat, "blend_method"):
-            mat.blend_method = "BLEND"
-        bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat.use_nodes else None
-        if bsdf:
-            set_bsdf_input(bsdf, ("Transmission Weight", "Transmission"), 0.0)
-            set_bsdf_input(bsdf, ("Alpha",), alpha_val)
-
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.filepath = str(check_png)
-    scene.frame_set(26)
-    bpy.ops.render.render(write_still=True)
-    assert check_png.exists() and check_png.stat().st_size > 5000, "EEVEE check render failed"
+    return enabled
 
 
 def configure_mp4_output(scene, out_mp4: Path):
@@ -404,36 +364,54 @@ def configure_mp4_output(scene, out_mp4: Path):
     scene.render.filepath = str(out_mp4)
 
 
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--asm-dir", type=str, default=None, help="Pre-exported directory containing the 14 assembly STLs")
+    parser.add_argument("--out-dir", type=str, default=str(PREVIEW_DIR), help="Output directory for PNG/MP4/BLEND")
+    parser.add_argument("--hero-samples", type=int, default=32, help="Cycles samples for hero still (frame 26)")
+    parser.add_argument("--video-samples", type=int, default=24, help="Cycles adaptive samples per frame for 96-frame video")
+    return parser.parse_args(argv)
+
+
 def main():
-    PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+    args = parse_args()
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
     with tempfile.TemporaryDirectory() as ascii_tmp:
-        asm_dir = export_assembly_stls(ascii_tmp)
+        asm_dir = Path(args.asm_dir) if args.asm_dir else export_assembly_stls(ascii_tmp)
         scene = setup_scene(asm_dir)
 
         tmp_hero = Path(ascii_tmp) / "dual_piezo_hero.png"
-        tmp_check = Path(ascii_tmp) / "dual_piezo_eevee_check.png"
         tmp_blend = Path(ascii_tmp) / "dual_piezo_robot.blend"
         tmp_mp4 = Path(ascii_tmp) / "dual_piezo_demo.mp4"
 
-        # 1. Cycles CUDA hero still (ray-traced glass + OIDN)
-        configure_cycles_rtx4060(scene, tmp_hero)
-        shutil.copyfile(tmp_hero, PREVIEW_DIR / "dual_piezo_hero.png")
+        enabled_gpus = configure_cycles_rtx4060(scene, samples=args.hero_samples)
 
-        # 2. Switch to noise-free BLENDED EEVEE for fast 1280x720 video + save .blend
-        switch_to_clean_eevee_video(scene, tmp_check)
-        shutil.copyfile(tmp_check, PREVIEW_DIR / "dual_piezo_eevee_check.png")
+        # 1. Cycles CUDA hero still at frame 26
+        scene.render.image_settings.file_format = "PNG"
+        scene.render.filepath = str(tmp_hero)
+        scene.frame_set(26)
+        print(f"Rendering Cycles CUDA hero still on {enabled_gpus} ({args.hero_samples} adaptive samples + OpenImageDenoise)...")
+        bpy.ops.render.render(write_still=True)
+        assert tmp_hero.exists() and tmp_hero.stat().st_size > 5000, "Hero still render failed"
+        shutil.copyfile(tmp_hero, out_dir / "dual_piezo_hero.png")
 
+        # 2. Save .blend while in Cycles GPU mode (preserving raytraced glass & water)
         bpy.ops.wm.save_as_mainfile(filepath=str(tmp_blend))
-        shutil.copyfile(tmp_blend, PREVIEW_DIR / "dual_piezo_robot.blend")
+        assert tmp_blend.exists() and tmp_blend.stat().st_size > 50000, ".blend save failed"
+        shutil.copyfile(tmp_blend, out_dir / "dual_piezo_robot.blend")
 
+        # 3. Cycles CUDA 96-frame animation (4.0 s @ 24 fps, 1280x720)
+        scene.cycles.samples = args.video_samples
         configure_mp4_output(scene, tmp_mp4)
-        print("Rendering 96-frame clean EEVEE animation (4.0 s @ 24 fps, 1280x720)...")
+        print(f"Rendering 96-frame Cycles CUDA video on {enabled_gpus} ({args.video_samples} adaptive samples + OpenImageDenoise, 1280x720@24fps)...")
         bpy.ops.render.render(animation=True)
-        if not tmp_mp4.exists() or tmp_mp4.stat().st_size < 10000:
-            raise RuntimeError("MP4 rendering produced empty output")
-        shutil.copyfile(tmp_mp4, PREVIEW_DIR / "dual_piezo_demo.mp4")
+        assert tmp_mp4.exists() and tmp_mp4.stat().st_size > 50000, "MP4 rendering produced empty/small output"
+        shutil.copyfile(tmp_mp4, out_dir / "dual_piezo_demo.mp4")
 
-    print("Dual-Piezo Cycles Hero + Clean EEVEE Video artifacts saved successfully.")
+    print("Dual-Piezo Rev.2 Cycles CUDA Hero + 96-frame Video artifacts saved successfully.")
 
 
 if __name__ == "__main__":

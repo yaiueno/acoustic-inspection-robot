@@ -5,7 +5,7 @@ Analog Discovery 3 (AD3) と接触型ピエゾ素子・マイクロサーボを�
 
 ## 最終採用筐体（Dual-Piezo 2-Way Rev.2 + 戦略28穴 M3 グリッド板）
 
-![Dual-Piezo Audit Overview](preview/dual_piezo_audit_overview.png)
+![Dual-Piezo Cycles CUDA Hero](preview/dual_piezo_hero.png)
 
 - **駆動・計測構成**: シングル **MG90S** サーボ ＋ **Ø27 mm 圧電セラミック素子 × 2**（Ch1: 防振底面ステージでの構造応答計測 ／ Ch2: ソリッド背面支持ハンマーでの打撃力 $F(t)$ 計測）
 - **戦略 28 穴 M3 グリッドベース**: `142.0 × 142.0 × 7.5 mm`（`10 mm` ピッチ＋裏面 M3 ナットポケット＋四隅ゴム足リング＋後方配線穴×3）。固定ネジ 4 本でスタンド／ステージを 10 mm 単位で移設でき、`Ø25 〜 Ø105 mm` の対象物に対応
@@ -17,9 +17,9 @@ Analog Discovery 3 (AD3) と接触型ピエゾ素子・マイクロサーボを�
 - 印刷用 STL（全 7 ファイル）: [`stl/dual_piezo/`](stl/dual_piezo/)
 - 編集用 STEP（全 7 ファイル＋全体組立）: [`step/dual_piezo/`](step/dual_piezo/)
 - パラメトリック CAD 生成スクリプト: [`cad/build_dual_piezo.py`](cad/build_dual_piezo.py)
-- 5本柱自動品質監査スクリプト: [`cad/audit_dual_piezo.py`](cad/audit_dual_piezo.py)
+- 5本柱自動品質監査スクリプト / 監査図: [`cad/audit_dual_piezo.py`](cad/audit_dual_piezo.py) / [`preview/dual_piezo_audit_overview.png`](preview/dual_piezo_audit_overview.png)
 - 監査レポート JSON / 寸法 JSON: [`preview/dual_piezo_audit_report.json`](preview/dual_piezo_audit_report.json) / [`preview/dual_piezo_report.json`](preview/dual_piezo_report.json)
-- Blender 参照レンダリング（Rev.1 コンセプト動画）: [`preview/dual_piezo_hero.png`](preview/dual_piezo_hero.png) / [`preview/dual_piezo_demo.mp4`](preview/dual_piezo_demo.mp4)
+- Cycles CUDA GPU 静止画 / 96フレーム動作動画（Rev.2）: [`preview/dual_piezo_hero.png`](preview/dual_piezo_hero.png) / [`preview/dual_piezo_demo.mp4`](preview/dual_piezo_demo.mp4)
 
 ## 設計バリエーション一覧
 
