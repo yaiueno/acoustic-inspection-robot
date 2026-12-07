@@ -1,0 +1,141 @@
+{
+  "params": {
+    "servo_body_w": 22.8,
+    "servo_body_d": 12.2,
+    "servo_ear_w": 32.5,
+    "servo_ear_t": 2.5,
+    "servo_ear_pitch": 27.5,
+    "servo_pilot_d": 2.0,
+    "servo_shaft_offset_x": 5.4,
+    "servo_horn_hub_d": 7.0,
+    "servo_horn_len": 15.5,
+    "servo_horn_t": 2.0,
+    "gear_m": 2.0,
+    "gear_z": 14,
+    "gear_alpha_deg": 20.0,
+    "gear_face_w": 7.0,
+    "gear_backlash": 0.6,
+    "pinion_x": 6.0,
+    "pinion_y": 72.0,
+    "rack_z0": 29.5,
+    "rack_z1": 36.5,
+    "stroke_max": 40.0,
+    "rail_base_z": 7.0,
+    "rail_y1": 26.0,
+    "rail_y2": 52.5,
+    "rail_clear": 0.5,
+    "elephant_chamfer": 0.8,
+    "carriage_deck_z": 42.0,
+    "rack_deck_z": 21.0,
+    "striker_x0": -12.0,
+    "striker_y": 40.5,
+    "arm_length": 65.5,
+    "arm_hub_bot_z": 50.5,
+    "arm_bot_z": 52.5,
+    "arm_top_z": 58.5,
+    "hammer_bot_z": 44.5,
+    "target_center_x": 43.0,
+    "target_center_y": -25.0,
+    "target_od": 65.0,
+    "target_h": 95.0,
+    "stage_outer_d": 86.0,
+    "stage_base_h": 14.0,
+    "plate_od": 78.0,
+    "plate_z0": 14.0,
+    "plate_z1": 16.4,
+    "piezo_brass_od": 27.0,
+    "piezo_ceramic_od": 20.0,
+    "m3_hole_d": 3.6,
+    "m3_cbore_d": 6.3,
+    "m3_cbore_depth": 2.0,
+    "m3_nut_w": 5.9,
+    "m3_nut_h": 2.9,
+    "pla_density_g_cm3": 1.24
+  },
+  "parts": [
+    {
+      "part_id": "01_rail_base",
+      "dimensions_mm": [
+        125.0,
+        64.0,
+        21.0
+      ],
+      "volume_cm3": 60.257,
+      "pla_weight_g": 74.72
+    },
+    {
+      "part_id": "02_striker_carriage",
+      "dimensions_mm": [
+        76.0,
+        44.1,
+        33.8
+      ],
+      "volume_cm3": 34.514,
+      "pla_weight_g": 42.8
+    },
+    {
+      "part_id": "03_pinion_gear",
+      "dimensions_mm": [
+        31.09,
+        30.62,
+        7.0
+      ],
+      "volume_cm3": 3.728,
+      "pla_weight_g": 4.62
+    },
+    {
+      "part_id": "04_striker_arm",
+      "dimensions_mm": [
+        15.0,
+        81.0,
+        8.0
+      ],
+      "volume_cm3": 5.165,
+      "pla_weight_g": 6.4
+    },
+    {
+      "part_id": "05_hammer_head",
+      "dimensions_mm": [
+        14.0,
+        21.5,
+        8.0
+      ],
+      "volume_cm3": 1.697,
+      "pla_weight_g": 2.1
+    },
+    {
+      "part_id": "06_piezo_stage_base",
+      "dimensions_mm": [
+        82.0,
+        81.98,
+        14.0
+      ],
+      "volume_cm3": 24.912,
+      "pla_weight_g": 30.89
+    },
+    {
+      "part_id": "07_piezo_sensing_plate",
+      "dimensions_mm": [
+        74.0,
+        73.98,
+        5.0
+      ],
+      "volume_cm3": 10.951,
+      "pla_weight_g": 13.58
+    },
+    {
+      "part_id": "08_gear_rail_test_piece",
+      "dimensions_mm": [
+        48.0,
+        32.06,
+        12.0
+      ],
+      "volume_cm3": 9.277,
+      "pla_weight_g": 11.5
+    }
+  ],
+  "main_weight_g": 175.11,
+  "test_coupon_weight_g": 11.5,
+  "max_static_interference_mm3": 0.0,
+  "max_dynamic_interference_mm3": 0.0
+}

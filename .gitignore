@@ -1,5 +1,6 @@
 # Python / IDE
 .venv/
+.cache/
 __pycache__/
 *.pyc
 *.pyo
