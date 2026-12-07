@@ -1,0 +1,175 @@
+{
+  "revision": "Rev.2",
+  "overall_pass": true,
+  "failures": [],
+  "audit_1_mesh_and_overhangs": {
+    "00_base_plate": {
+      "dimensions_mm": [
+        142.0,
+        142.0,
+        7.5
+      ],
+      "volume_cm3": 146.458,
+      "pla_weight_g": 181.61,
+      "watertight": true,
+      "single_component": true,
+      "bed_fit_145mm": true,
+      "bed_contact_mm2": 19195.7,
+      "overhang_gt45_mm2": 639.1,
+      "flat_ceiling_90_mm2": 639.1
+    },
+    "01_servo_stand": {
+      "dimensions_mm": [
+        60.0,
+        50.0,
+        42.0
+      ],
+      "volume_cm3": 23.922,
+      "pla_weight_g": 29.66,
+      "watertight": true,
+      "single_component": true,
+      "bed_fit_145mm": true,
+      "bed_contact_mm2": 1343.8,
+      "overhang_gt45_mm2": 56.5,
+      "flat_ceiling_90_mm2": 56.5
+    },
+    "02_wide_striker_arm": {
+      "dimensions_mm": [
+        15.0,
+        93.5,
+        7.5
+      ],
+      "volume_cm3": 6.995,
+      "pla_weight_g": 8.67,
+      "watertight": true,
+      "single_component": true,
+      "bed_fit_145mm": true,
+      "bed_contact_mm2": 1226.5,
+      "overhang_gt45_mm2": 0.0,
+      "flat_ceiling_90_mm2": 0.0
+    },
+    "03_impact_piezo_hammer": {
+      "dimensions_mm": [
+        33.0,
+        30.99,
+        17.0
+      ],
+      "volume_cm3": 8.171,
+      "pla_weight_g": 10.13,
+      "watertight": true,
+      "single_component": true,
+      "bed_fit_145mm": true,
+      "bed_contact_mm2": 443.1,
+      "overhang_gt45_mm2": 120.9,
+      "flat_ceiling_90_mm2": 91.6
+    },
+    "04_piezo_stage_base": {
+      "dimensions_mm": [
+        82.0,
+        82.0,
+        14.0
+      ],
+      "volume_cm3": 27.775,
+      "pla_weight_g": 34.44,
+      "watertight": true,
+      "single_component": true,
+      "bed_fit_145mm": true,
+      "bed_contact_mm2": 5850.5,
+      "overhang_gt45_mm2": 0.0,
+      "flat_ceiling_90_mm2": 0.0
+    },
+    "05_piezo_sensing_plate": {
+      "dimensions_mm": [
+        74.0,
+        73.98,
+        5.0
+      ],
+      "volume_cm3": 10.907,
+      "pla_weight_g": 13.52,
+      "watertight": true,
+      "single_component": true,
+      "bed_fit_145mm": true,
+      "bed_contact_mm2": 4173.9,
+      "overhang_gt45_mm2": 125.1,
+      "flat_ceiling_90_mm2": 125.1
+    },
+    "06_tolerance_test_coupon_PRINT_FIRST": {
+      "dimensions_mm": [
+        96.0,
+        38.0,
+        7.0
+      ],
+      "volume_cm3": 21.599,
+      "pla_weight_g": 26.78,
+      "watertight": true,
+      "single_component": true,
+      "bed_fit_145mm": true,
+      "bed_contact_mm2": 3224.3,
+      "overhang_gt45_mm2": 60.1,
+      "flat_ceiling_90_mm2": 60.1
+    }
+  },
+  "audit_2_static_and_clearances": {
+    "pairs_checked": 91,
+    "max_static_overlap_mm3": 0.0,
+    "clashes": [],
+    "clearances": {
+      "mg90s_boss_to_arm_hub_mm": 1.5,
+      "arm_edge_to_beaker_wall_mm": 5.5,
+      "hammer_bolt_plus_y_wall_mm": 4.2,
+      "hammer_bolt_minus_y_wall_mm": 4.2,
+      "ch1_boss_to_stage_floor_mm": 8.6
+    }
+  },
+  "audit_3_sweep_overshoot_and_grid": {
+    "sweep_steps": 64,
+    "max_sweep_overlap_mm3": 0.0,
+    "overshoot_arm_vs_beaker_mm3": {
+      "+2deg_arm_vs_beaker_mm3": 0.0,
+      "+4deg_arm_vs_beaker_mm3": 0.0
+    },
+    "strategic_hole_count": 28,
+    "stand_x_shifts_mm": [
+      -10.0,
+      0.0,
+      10.0
+    ],
+    "stage_x_shifts_mm": [
+      -10.0,
+      0.0,
+      10.0
+    ],
+    "stage_y_shifts_mm": [
+      0.0,
+      10.0
+    ],
+    "supported_target_od_range_mm": [
+      25.0,
+      105.0
+    ]
+  },
+  "audit_4_structural_stress": {
+    "arm_inertia_x_mm4": 1360.7,
+    "arm_stall_force_n": 2.4,
+    "arm_peak_5n_stress_mpa": 1.93,
+    "arm_peak_5n_deflection_mm": 0.1845,
+    "sf_pla": {
+      "arm_bending": 23.3,
+      "hammer_tearout": 378.0,
+      "hammer_neck_interlayer": 259.8,
+      "stand_interlayer": 37.3,
+      "sensing_plate": 26.7
+    },
+    "sf_petg_arm_bending": 19.7
+  },
+  "audit_5_dynamics_and_recoil": {
+    "moving_mass_g": 23.41,
+    "rotational_inertia_kg_mm2": 104.63,
+    "omega_loaded_rad_s": 7.5,
+    "tip_velocity_m_s": 0.562,
+    "kinetic_energy_mJ": 2.94,
+    "bare_pla_friction_n": 0.75,
+    "rubber_feet_friction_n": 2.55,
+    "est_4ms_peak_reaction_n": 3.66
+  }
+}

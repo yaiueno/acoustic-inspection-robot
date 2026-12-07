@@ -1,4 +1,5 @@
 {
+  "revision": "Rev.2",
   "params": {
     "servo_body_w": 22.8,
     "servo_body_d": 12.2,
@@ -15,12 +16,14 @@
     "striker_x": 0.0,
     "striker_y": 50.0,
     "arm_length": 75.0,
-    "arm_width": 20.0,
-    "arm_hub_bot_z": 58.0,
-    "arm_bot_z": 60.0,
-    "arm_top_z": 66.0,
+    "arm_width": 14.0,
+    "arm_hub_bot_z": 59.0,
+    "arm_bot_z": 60.5,
+    "arm_top_z": 66.5,
     "hammer_piezo_z": 43.0,
-    "hammer_cup_face_x": 11.5,
+    "hammer_cup_r": 15.5,
+    "hammer_cup_face_x": 11.0,
+    "hammer_bolt_pitch": 10.0,
     "target_center_x": 45.0,
     "target_center_y": -25.0,
     "target_od": 65.0,
@@ -47,8 +50,8 @@
         142.0,
         7.5
       ],
-      "volume_cm3": 123.823,
-      "pla_weight_g": 153.54
+      "volume_cm3": 146.458,
+      "pla_weight_g": 181.61
     },
     {
       "part_id": "01_servo_stand",
@@ -57,28 +60,28 @@
         50.0,
         42.0
       ],
-      "volume_cm3": 22.138,
-      "pla_weight_g": 27.45
+      "volume_cm3": 23.922,
+      "pla_weight_g": 29.66
     },
     {
       "part_id": "02_wide_striker_arm",
       "dimensions_mm": [
-        20.0,
-        90.5,
-        8.0
+        15.0,
+        93.5,
+        7.5
       ],
-      "volume_cm3": 8.702,
-      "pla_weight_g": 10.79
+      "volume_cm3": 6.995,
+      "pla_weight_g": 8.67
     },
     {
       "part_id": "03_impact_piezo_hammer",
       "dimensions_mm": [
-        33.5,
-        32.99,
-        17.5
+        33.0,
+        30.99,
+        17.0
       ],
-      "volume_cm3": 8.032,
-      "pla_weight_g": 9.96
+      "volume_cm3": 8.171,
+      "pla_weight_g": 10.13
     },
     {
       "part_id": "04_piezo_stage_base",
@@ -97,11 +100,23 @@
         73.98,
         5.0
       ],
-      "volume_cm3": 10.944,
-      "pla_weight_g": 13.57
+      "volume_cm3": 10.907,
+      "pla_weight_g": 13.52
+    },
+    {
+      "part_id": "06_tolerance_test_coupon_PRINT_FIRST",
+      "dimensions_mm": [
+        96.0,
+        38.0,
+        7.0
+      ],
+      "volume_cm3": 21.599,
+      "pla_weight_g": 26.78
     }
   ],
-  "total_weight_g": 249.75,
+  "chassis_weight_g": 278.03,
+  "coupon_weight_g": 26.78,
+  "total_weight_g": 278.03,
   "max_static_interference_mm3": 0.0,
   "max_dynamic_interference_mm3": 0.0
 }
