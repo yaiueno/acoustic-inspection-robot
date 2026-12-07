@@ -1,11 +1,11 @@
 """
 Blender Cycles CUDA (RTX 4060 + OpenImageDenoise) Renderer for Dual-Piezo 2-Way Rev.2 Robot.
 
-Renders studio hero still & 96-frame (4.0 s @ 24 fps, 1280x720) video in full Cycles CUDA GPU showing:
+Renders Full HD (1920x1080) studio hero still & 96-frame (4.0 s @ 24 fps) video in full Cycles CUDA GPU showing:
   - Strategic 28-hole M3 grid base + fixed single-MG90S stand + 14 mm striker arm
   - Ch2 Impact-Force Piezo integrated into solid-backed Ø31 cup hammer (amber pulse on hit)
   - Ch1 Vibration-Isolated Bottom Piezo stage with Ø55/65/70 rings (cyan acoustic wave response)
-  - Crystal-clear Cycles transmissive glass beaker + water
+  - Thin-walled hollow Architectural Glass beaker + clean water (30-deg edge split normals, zero flicker)
 
 Outputs:
   - preview/dual_piezo_robot.blend
@@ -23,6 +23,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import bmesh
 import bpy
 from mathutils import Vector
 
@@ -45,7 +46,6 @@ PART_STYLES = {
     "v_m3_bolts_fixed":        ((0.76, 0.79, 0.84, 1.0), 0.20, 0.92, 0.0),
     "v_m3_bolts_arm":          ((0.76, 0.79, 0.84, 1.0), 0.20, 0.92, 0.0),
     "v_bumper":                ((0.88, 0.92, 0.96, 1.0), 0.35, 0.00, 0.45),
-    "v_beaker":                ((0.86, 0.94, 0.99, 1.0), 0.02, 0.00, 0.92),
 }
 
 
@@ -84,6 +84,16 @@ def set_bsdf_input(bsdf, names: tuple[str, ...], value):
             return
 
 
+def apply_auto_smooth_edges(obj: bpy.types.Object, angle_deg: float = 30.0):
+    """Enable smooth shading while splitting sharp >= angle_deg edges to prevent normal warping."""
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    mod = obj.modifiers.new(name="EdgeSplit", type="EDGE_SPLIT")
+    mod.use_edge_angle = True
+    mod.split_angle = math.radians(angle_deg)
+    mod.use_edge_sharp = False
+
+
 def make_cycles_material(name: str, rgba: tuple[float, float, float, float], roughness: float, metallic: float, transmission: float = 0.0, ior: float = 1.47):
     mat = bpy.data.materials.new(name=name)
     if not mat.use_nodes:
@@ -97,6 +107,97 @@ def make_cycles_material(name: str, rgba: tuple[float, float, float, float], rou
         if transmission > 0.01:
             set_bsdf_input(bsdf, ("Transmission Weight", "Transmission"), transmission)
             set_bsdf_input(bsdf, ("IOR",), ior)
+    return mat
+
+
+def make_arch_glass_material(name: str):
+    """Architectural glass shader: crisp subtle Fresnel reflection + shadow/diffuse ray pass-through."""
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.22
+
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    mul.inputs[1].default_value = 0.55
+
+    add = nt.nodes.new("ShaderNodeMath")
+    add.operation = "ADD"
+    add.inputs[1].default_value = 0.05
+    add.use_clamp = True
+
+    transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+    transp.inputs["Color"].default_value = (0.94, 0.98, 1.0, 1.0)
+
+    gloss = nt.nodes.new("ShaderNodeBsdfGlossy")
+    gloss.inputs["Color"].default_value = (0.96, 0.99, 1.0, 1.0)
+    gloss.inputs["Roughness"].default_value = 0.05
+
+    mix_glass = nt.nodes.new("ShaderNodeMixShader")
+
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    mx_ray = nt.nodes.new("ShaderNodeMath")
+    mx_ray.operation = "MAXIMUM"
+
+    transp_shadow = nt.nodes.new("ShaderNodeBsdfTransparent")
+    transp_shadow.inputs["Color"].default_value = (0.96, 0.99, 1.0, 1.0)
+
+    mix_shadow = nt.nodes.new("ShaderNodeMixShader")
+
+    nt.links.new(lw.outputs["Facing"], mul.inputs[0])
+    nt.links.new(mul.outputs[0], add.inputs[0])
+    nt.links.new(add.outputs[0], mix_glass.inputs["Fac"])
+    nt.links.new(transp.outputs["BSDF"], mix_glass.inputs[1])
+    nt.links.new(gloss.outputs["BSDF"], mix_glass.inputs[2])
+
+    nt.links.new(lp.outputs["Is Shadow Ray"], mx_ray.inputs[0])
+    nt.links.new(lp.outputs["Is Diffuse Ray"], mx_ray.inputs[1])
+    nt.links.new(mx_ray.outputs[0], mix_shadow.inputs["Fac"])
+    nt.links.new(mix_glass.outputs["Shader"], mix_shadow.inputs[1])
+    nt.links.new(transp_shadow.outputs["BSDF"], mix_shadow.inputs[2])
+    nt.links.new(mix_shadow.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+def make_clean_water_material(name: str):
+    """Flicker-free tinted translucent water shader with transparent shadow pass-through."""
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.30
+
+    transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+    transp.inputs["Color"].default_value = (0.32, 0.72, 0.98, 1.0)
+
+    princ = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    set_bsdf_input(princ, ("Base Color",), (0.18, 0.58, 0.94, 1.0))
+    set_bsdf_input(princ, ("Roughness",), 0.06)
+    set_bsdf_input(princ, ("Specular IOR Level", "Specular"), 0.45)
+
+    mix_w = nt.nodes.new("ShaderNodeMixShader")
+
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    transp_shadow = nt.nodes.new("ShaderNodeBsdfTransparent")
+    transp_shadow.inputs["Color"].default_value = (0.68, 0.88, 1.0, 1.0)
+
+    mix_shadow = nt.nodes.new("ShaderNodeMixShader")
+
+    nt.links.new(lw.outputs["Facing"], mix_w.inputs["Fac"])
+    nt.links.new(transp.outputs["BSDF"], mix_w.inputs[1])
+    nt.links.new(princ.outputs["BSDF"], mix_w.inputs[2])
+
+    nt.links.new(lp.outputs["Is Shadow Ray"], mix_shadow.inputs["Fac"])
+    nt.links.new(mix_w.outputs["Shader"], mix_shadow.inputs[1])
+    nt.links.new(transp_shadow.outputs["BSDF"], mix_shadow.inputs[2])
+    nt.links.new(mix_shadow.outputs["Shader"], out.inputs["Surface"])
     return mat
 
 
@@ -124,15 +225,30 @@ def import_stl(filepath: Path, name: str) -> bpy.types.Object:
     return obj
 
 
-def add_area_light(name: str, loc: tuple[float, float, float], target: tuple[float, float, float], energy: float, size: float, color=(1.0, 1.0, 1.0)):
+def add_area_light(
+    name: str,
+    loc: tuple[float, float, float],
+    target: tuple[float, float, float],
+    energy: float,
+    size: float,
+    color=(1.0, 1.0, 1.0),
+    shape: str = "RECTANGLE",
+    spread_deg: float | None = None,
+    visible_glossy: bool = True,
+):
     ldata = bpy.data.lights.new(name=name, type="AREA")
+    ldata.shape = shape
     ldata.energy = energy
     ldata.size = size
     ldata.color = color
+    if spread_deg is not None and hasattr(ldata, "spread"):
+        ldata.spread = math.radians(spread_deg)
     lobj = bpy.data.objects.new(name=name, object_data=ldata)
     bpy.context.scene.collection.objects.link(lobj)
     lobj.location = Vector(loc)
     lobj.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    if hasattr(lobj, "visible_glossy"):
+        lobj.visible_glossy = visible_glossy
     return lobj
 
 
@@ -154,8 +270,18 @@ def setup_scene(asm_dir: Path):
     bpy.ops.mesh.primitive_plane_add(size=1400.0, location=(25.0, 5.0, -0.15))
     floor = bpy.context.active_object
     floor.name = "StudioDeskFloor"
-    floor.data.materials.append(make_cycles_material("Mat_Floor", (0.11, 0.12, 0.15, 1.0), 0.42, 0.05))
+    floor.data.materials.append(make_cycles_material("Mat_Floor", (0.11, 0.12, 0.15, 1.0), 0.48, 0.05))
 
+    smooth_parts = {
+        "v_piezo_ch1",
+        "v_piezo_ch2",
+        "v_bumper",
+        "v_m3_bolts_fixed",
+        "v_m3_bolts_arm",
+        "03_impact_piezo_hammer",
+        "04_piezo_stage_base",
+        "05_piezo_sensing_plate",
+    }
     imported = {}
     for pid, (rgba, rough, metal, trans) in PART_STYLES.items():
         stl_file = asm_dir / f"{pid}.stl"
@@ -164,16 +290,37 @@ def setup_scene(asm_dir: Path):
         obj = import_stl(stl_file, pid)
         mat = make_cycles_material(f"Mat_{pid}", rgba, rough, metal, transmission=trans, ior=1.47)
         obj.data.materials.append(mat)
-        if pid in ("v_beaker", "v_piezo_ch1", "v_piezo_ch2", "v_bumper", "v_m3_bolts_fixed", "v_m3_bolts_arm", "03_impact_piezo_hammer", "04_piezo_stage_base", "05_piezo_sensing_plate"):
-            for poly in obj.data.polygons:
-                poly.use_smooth = True
+        if pid in smooth_parts:
+            apply_auto_smooth_edges(obj, 30.0)
         imported[pid] = obj
 
-    # Inner water inside Ø65 beaker (Z=23.9..118.9 -> water Z=25.9..69.9)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=30.0, depth=44.0, location=(45.0, -25.0, 47.9))
+    # True thin-walled hollow glass beaker (Ø65.0 mm OD, 2.0 mm wall, open top, Z = 23.9..118.9)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=32.5, depth=95.0, location=(45.0, -25.0, 23.9 + 47.5))
+    beaker = bpy.context.active_object
+    beaker.name = "v_beaker"
+    bm = bmesh.new()
+    bm.from_mesh(beaker.data)
+    top_faces = [f for f in bm.faces if f.normal.z > 0.9]
+    bmesh.ops.delete(bm, geom=top_faces, context="FACES")
+    bm.to_mesh(beaker.data)
+    bm.free()
+    beaker.data.update()
+
+    sol = beaker.modifiers.new(name="Solidify", type="SOLIDIFY")
+    sol.thickness = 2.0
+    sol.offset = -1.0
+    sol.use_even_offset = True
+    sol.use_rim = True
+    apply_auto_smooth_edges(beaker, 30.0)
+    beaker.data.materials.append(make_arch_glass_material("Mat_v_beaker"))
+    imported["v_beaker"] = beaker
+
+    # Inner water cleanly inside hollow cavity with 0.15 mm clearance (zero glass overlap)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=30.35, depth=44.0, location=(45.0, -25.0, 26.05 + 22.0))
     water = bpy.context.active_object
     water.name = "BeakerWater"
-    water.data.materials.append(make_cycles_material("Mat_Water", (0.25, 0.64, 0.96, 1.0), 0.03, 0.0, transmission=0.86, ior=1.33))
+    apply_auto_smooth_edges(water, 30.0)
+    water.data.materials.append(make_clean_water_material("Mat_Water"))
 
     # --- Striker Pivot at (0.0, +50.0, 0.0) ---
     stk_vec = Vector((0.0, 50.0, 0.0))
@@ -197,7 +344,8 @@ def setup_scene(asm_dir: Path):
     ch2_ring.data.materials.append(make_emissive_material("Mat_Ch2Pulse", (1.0, 0.68, 0.18), 8.0))
     ch2_ring.parent = stk_pivot
     ch2_ring.location = Vector((11.4, -25.0, 43.0)) - stk_vec
-    ch2_ring.hide_render = True
+    ch2_ring.scale = (0.0, 0.0, 0.0)
+    ch2_ring.keyframe_insert(data_path="scale", frame=1)
 
     # Ch1 Acoustic Response Ripples (cyan rings on beaker & bottom sensing plate)
     ch1_ripples = []
@@ -209,14 +357,15 @@ def setup_scene(asm_dir: Path):
         ring = bpy.context.active_object
         ring.name = f"Ch1ResponseRipple_{idx}"
         ring.data.materials.append(make_emissive_material(f"Mat_Ch1Pulse_{idx}", (0.25, 0.85, 1.0), 7.0))
-        ring.hide_render = True
+        ring.scale = (0.0, 0.0, 0.0)
+        ring.keyframe_insert(data_path="scale", frame=1)
         ch1_ripples.append(ring)
 
-    # --- 3-Point Cycles Studio Lighting ---
+    # --- Soft 3-Point Studio Lighting (prevents harsh rectangular reflection cards) ---
     target_center = (22.0, 5.0, 45.0)
-    add_area_light("KeyLight", (240.0, -250.0, 330.0), target_center, energy=2.1e6, size=250.0, color=(1.0, 0.97, 0.94))
-    add_area_light("FillLight", (-250.0, -150.0, 210.0), target_center, energy=9.5e5, size=270.0, color=(0.82, 0.90, 1.0))
-    add_area_light("RimLight", (-40.0, 280.0, 230.0), target_center, energy=1.35e6, size=230.0, color=(0.95, 0.98, 1.0))
+    add_area_light("KeyLight", (250.0, -240.0, 390.0), target_center, energy=2.2e6, size=340.0, color=(1.0, 0.97, 0.94), shape="DISK", spread_deg=105.0, visible_glossy=True)
+    add_area_light("FillLight", (-250.0, -150.0, 210.0), target_center, energy=9.5e5, size=270.0, color=(0.82, 0.90, 1.0), shape="RECTANGLE", visible_glossy=False)
+    add_area_light("RimLight", (-40.0, 280.0, 230.0), target_center, energy=1.35e6, size=260.0, color=(0.95, 0.98, 1.0), shape="DISK", visible_glossy=True)
 
     # --- Camera ---
     cam_target = bpy.data.objects.new("CamTarget", None)
@@ -259,36 +408,28 @@ def setup_scene(asm_dir: Path):
         stk_pivot.rotation_euler = (0.0, 0.0, math.radians(deg))
         stk_pivot.keyframe_insert(data_path="rotation_euler", frame=f)
 
-    # Pulse rings at strike #1 (frame 26) and strike #2 (frame 68)
+    # Pulse rings at strike #1 (frame 26) and strike #2 (frame 68) using scale=0 (safe with use_persistent_data=True)
     for f_hit in (26, 68):
-        # Ch2 amber pulse (frames f_hit .. f_hit + 10)
-        ch2_ring.hide_render = True
-        ch2_ring.scale = (1.0, 1.0, 1.0)
-        ch2_ring.keyframe_insert(data_path="hide_render", frame=f_hit - 1)
+        ch2_ring.scale = (0.0, 0.0, 0.0)
         ch2_ring.keyframe_insert(data_path="scale", frame=f_hit - 1)
-        ch2_ring.hide_render = False
-        ch2_ring.keyframe_insert(data_path="hide_render", frame=f_hit)
+        ch2_ring.scale = (1.0, 1.0, 1.0)
         ch2_ring.keyframe_insert(data_path="scale", frame=f_hit)
         ch2_ring.scale = (1.35, 1.35, 1.35)
         ch2_ring.keyframe_insert(data_path="scale", frame=f_hit + 10)
-        ch2_ring.hide_render = True
-        ch2_ring.keyframe_insert(data_path="hide_render", frame=f_hit + 11)
+        ch2_ring.scale = (0.0, 0.0, 0.0)
+        ch2_ring.keyframe_insert(data_path="scale", frame=f_hit + 11)
 
-        # Ch1 cyan ripples
         for idx, ring in enumerate(ch1_ripples):
             f0 = f_hit + idx * 2
             f1 = f0 + 15
-            ring.hide_render = True
-            ring.scale = (1.0, 1.0, 1.0)
-            ring.keyframe_insert(data_path="hide_render", frame=f0 - 1)
+            ring.scale = (0.0, 0.0, 0.0)
             ring.keyframe_insert(data_path="scale", frame=f0 - 1)
-            ring.hide_render = False
-            ring.keyframe_insert(data_path="hide_render", frame=f0)
+            ring.scale = (1.0, 1.0, 1.0)
             ring.keyframe_insert(data_path="scale", frame=f0)
             ring.scale = (1.42, 1.42, 1.0)
             ring.keyframe_insert(data_path="scale", frame=f1)
-            ring.hide_render = True
-            ring.keyframe_insert(data_path="hide_render", frame=f1 + 1)
+            ring.scale = (0.0, 0.0, 0.0)
+            ring.keyframe_insert(data_path="scale", frame=f1 + 1)
 
     # Smooth orbital camera showing 14 mm arm, Ø31 Ch2 hammer piezo, Ch1 bottom piezo stage, and 28-hole M3 grid plate
     cam_keys = [
@@ -305,30 +446,58 @@ def setup_scene(asm_dir: Path):
     return scene
 
 
-def configure_cycles_rtx4060(scene, samples: int) -> list[str]:
-    """Strictly enable RTX 4060 CUDA + OpenImageDenoise for Cycles still & animation."""
+def configure_cycles_rtx4060(scene, samples: int) -> tuple[str, list[str]]:
+    """Prefer RTX OptiX RT+Tensor GPU (fallback CUDA) + persistent BVH + anti-flicker Full HD."""
     scene.render.engine = "CYCLES"
     prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "CUDA"
-    prefs.refresh_devices()
-    cuda_devs = prefs.get_devices_for_type("CUDA")
-    enabled = []
-    for d in cuda_devs:
-        d.use = (d.type == "CUDA")
-        if d.use:
-            enabled.append(d.name)
-    assert enabled, "No CUDA GPU device enabled!"
+    active_backend = None
+    enabled: list[str] = []
+
+    for backend in ("OPTIX", "CUDA"):
+        try:
+            prefs.compute_device_type = backend
+            prefs.refresh_devices()
+            devs = prefs.get_devices_for_type(backend)
+            gpu_devs = [d for d in devs if d.type in ("OPTIX", "CUDA")]
+            if gpu_devs:
+                for d in devs:
+                    d.use = d in gpu_devs
+                active_backend = backend
+                enabled = [d.name for d in gpu_devs]
+                break
+        except Exception:
+            continue
+
+    assert active_backend and enabled, "No OptiX or CUDA GPU device enabled!"
 
     scene.cycles.device = "GPU"
     scene.cycles.samples = samples
     if hasattr(scene.cycles, "use_adaptive_sampling"):
         scene.cycles.use_adaptive_sampling = True
-        scene.cycles.adaptive_threshold = 0.03
+        scene.cycles.adaptive_threshold = 0.025
     scene.cycles.use_denoising = True
     if hasattr(scene.cycles, "denoiser"):
         denoiser_items = [x.identifier for x in scene.cycles.bl_rna.properties["denoiser"].enum_items]
-        if "OPENIMAGEDENOISE" in denoiser_items:
+        if active_backend == "OPTIX" and "OPTIX" in denoiser_items:
+            scene.cycles.denoiser = "OPTIX"
+        elif "OPENIMAGEDENOISE" in denoiser_items:
             scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    if hasattr(scene.cycles, "denoising_input_passes"):
+        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    if hasattr(scene.cycles, "denoising_prefilter"):
+        scene.cycles.denoising_prefilter = "ACCURATE"
+    if hasattr(scene.cycles, "denoising_use_gpu"):
+        scene.cycles.denoising_use_gpu = True
+
+    # Anti-flicker & anti-firefly settings
+    scene.cycles.caustics_reflective = False
+    scene.cycles.caustics_refractive = False
+    scene.cycles.blur_glossy = 1.0
+    scene.cycles.sample_clamp_direct = 10.0
+    scene.cycles.sample_clamp_indirect = 3.0
+    if hasattr(scene.cycles, "use_animated_seed"):
+        scene.cycles.use_animated_seed = False
+    scene.cycles.seed = 42
 
     scene.cycles.max_bounces = 6
     scene.cycles.diffuse_bounces = 2
@@ -336,16 +505,16 @@ def configure_cycles_rtx4060(scene, samples: int) -> list[str]:
     scene.cycles.transmission_bounces = 4
     scene.cycles.transparent_max_bounces = 6
     if hasattr(scene.render, "use_persistent_data"):
-        scene.render.use_persistent_data = False
+        scene.render.use_persistent_data = True
     if hasattr(scene.render, "use_motion_blur"):
         scene.render.use_motion_blur = False
 
-    scene.render.resolution_x = 1280
-    scene.render.resolution_y = 720
+    scene.render.resolution_x = 1920
+    scene.render.resolution_y = 1080
     scene.render.resolution_percentage = 100
 
     assert scene.render.engine == "CYCLES" and scene.cycles.device == "GPU"
-    return enabled
+    return active_backend, enabled
 
 
 def configure_mp4_output(scene, out_mp4: Path):
@@ -359,7 +528,7 @@ def configure_mp4_output(scene, out_mp4: Path):
         img.file_format = "FFMPEG"
     scene.render.ffmpeg.format = "MPEG4"
     scene.render.ffmpeg.codec = "H264"
-    scene.render.ffmpeg.constant_rate_factor = "MEDIUM"
+    scene.render.ffmpeg.constant_rate_factor = "HIGH"
     scene.render.ffmpeg.ffmpeg_preset = "GOOD"
     scene.render.filepath = str(out_mp4)
 
@@ -367,10 +536,10 @@ def configure_mp4_output(scene, out_mp4: Path):
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
-    parser.add_argument("--asm-dir", type=str, default=None, help="Pre-exported directory containing the 14 assembly STLs")
+    parser.add_argument("--asm-dir", type=str, default=None, help="Pre-exported directory containing the assembly STLs")
     parser.add_argument("--out-dir", type=str, default=str(PREVIEW_DIR), help="Output directory for PNG/MP4/BLEND")
-    parser.add_argument("--hero-samples", type=int, default=32, help="Cycles samples for hero still (frame 26)")
-    parser.add_argument("--video-samples", type=int, default=24, help="Cycles adaptive samples per frame for 96-frame video")
+    parser.add_argument("--hero-samples", type=int, default=48, help="Cycles samples for hero still (frame 26)")
+    parser.add_argument("--video-samples", type=int, default=32, help="Cycles adaptive samples per frame for 96-frame video")
     return parser.parse_args(argv)
 
 
@@ -387,31 +556,31 @@ def main():
         tmp_blend = Path(ascii_tmp) / "dual_piezo_robot.blend"
         tmp_mp4 = Path(ascii_tmp) / "dual_piezo_demo.mp4"
 
-        enabled_gpus = configure_cycles_rtx4060(scene, samples=args.hero_samples)
+        backend, enabled_gpus = configure_cycles_rtx4060(scene, samples=args.hero_samples)
 
-        # 1. Cycles CUDA hero still at frame 26
+        # 1. Cycles GPU Full HD hero still at frame 26
         scene.render.image_settings.file_format = "PNG"
         scene.render.filepath = str(tmp_hero)
         scene.frame_set(26)
-        print(f"Rendering Cycles CUDA hero still on {enabled_gpus} ({args.hero_samples} adaptive samples + OpenImageDenoise)...")
+        print(f"Rendering 1920x1080 Cycles {backend} hero still on {enabled_gpus} ({args.hero_samples} samples, denoiser={scene.cycles.denoiser})...")
         bpy.ops.render.render(write_still=True)
         assert tmp_hero.exists() and tmp_hero.stat().st_size > 5000, "Hero still render failed"
         shutil.copyfile(tmp_hero, out_dir / "dual_piezo_hero.png")
 
-        # 2. Save .blend while in Cycles GPU mode (preserving raytraced glass & water)
+        # 2. Save .blend while in Cycles GPU mode (preserving Architectural Glass & Water shaders)
         bpy.ops.wm.save_as_mainfile(filepath=str(tmp_blend))
         assert tmp_blend.exists() and tmp_blend.stat().st_size > 50000, ".blend save failed"
         shutil.copyfile(tmp_blend, out_dir / "dual_piezo_robot.blend")
 
-        # 3. Cycles CUDA 96-frame animation (4.0 s @ 24 fps, 1280x720)
+        # 3. Cycles GPU Full HD 96-frame animation (4.0 s @ 24 fps, 1920x1080)
         scene.cycles.samples = args.video_samples
         configure_mp4_output(scene, tmp_mp4)
-        print(f"Rendering 96-frame Cycles CUDA video on {enabled_gpus} ({args.video_samples} adaptive samples + OpenImageDenoise, 1280x720@24fps)...")
+        print(f"Rendering 96-frame 1920x1080 Cycles {backend} video on {enabled_gpus} ({args.video_samples} adaptive samples, persistent_data=True)...")
         bpy.ops.render.render(animation=True)
         assert tmp_mp4.exists() and tmp_mp4.stat().st_size > 50000, "MP4 rendering produced empty/small output"
         shutil.copyfile(tmp_mp4, out_dir / "dual_piezo_demo.mp4")
 
-    print("Dual-Piezo Rev.2 Cycles CUDA Hero + 96-frame Video artifacts saved successfully.")
+    print(f"Dual-Piezo Rev.2 Full HD Cycles {backend} Hero + 96-frame Video artifacts saved successfully.")
 
 
 if __name__ == "__main__":

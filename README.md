@@ -19,7 +19,7 @@ Analog Discovery 3 (AD3) と接触型ピエゾ素子・マイクロサーボを�
 - パラメトリック CAD 生成スクリプト: [`cad/build_dual_piezo.py`](cad/build_dual_piezo.py)
 - 5本柱自動品質監査スクリプト / 監査図: [`cad/audit_dual_piezo.py`](cad/audit_dual_piezo.py) / [`preview/dual_piezo_audit_overview.png`](preview/dual_piezo_audit_overview.png)
 - 監査レポート JSON / 寸法 JSON: [`preview/dual_piezo_audit_report.json`](preview/dual_piezo_audit_report.json) / [`preview/dual_piezo_report.json`](preview/dual_piezo_report.json)
-- Cycles CUDA GPU 静止画 / 96フレーム動作動画（Rev.2）: [`preview/dual_piezo_hero.png`](preview/dual_piezo_hero.png) / [`preview/dual_piezo_demo.mp4`](preview/dual_piezo_demo.mp4)
+- Cycles Full HD（1920×1080）静止画 / 96フレーム動作動画（Rev.2, 中空ガラス＆OptiX対応）: [`preview/dual_piezo_hero.png`](preview/dual_piezo_hero.png) / [`preview/dual_piezo_demo.mp4`](preview/dual_piezo_demo.mp4)
 
 ## 設計バリエーション一覧
 

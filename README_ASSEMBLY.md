@@ -129,9 +129,9 @@
 
 ## 6. 監査・レンダリング確認用ファイル
 
-- **Cycles CUDA 静止画プレビュー（Rev.2, 32 samples + OpenImageDenoise）**: [`preview/dual_piezo_hero.png`](preview/dual_piezo_hero.png)
-- **Cycles CUDA 動作動画（Rev.2, 96 フレーム / 1280×720 / 24 fps / 4.0 秒）**: [`preview/dual_piezo_demo.mp4`](preview/dual_piezo_demo.mp4)
-- **Cycles GPU Blender シーンファイル（Rev.2）**: [`preview/dual_piezo_robot.blend`](preview/dual_piezo_robot.blend)
+- **Cycles Full HD 静止画プレビュー（Rev.2, 1920×1080, 48 samples + 中空ガラス）**: [`preview/dual_piezo_hero.png`](preview/dual_piezo_hero.png)
+- **Cycles Full HD 動作動画（Rev.2, 1920×1080 / 96 フレーム / 24 fps / 4.0 秒, 32 adaptive samples）**: [`preview/dual_piezo_demo.mp4`](preview/dual_piezo_demo.mp4)
+- **Cycles GPU Blender シーンファイル（Rev.2, OptiX/CUDA 優先＋永続 BVH 対応スクリプト [`cad/render_dual_piezo_blender.py`](cad/render_dual_piezo_blender.py)）**: [`preview/dual_piezo_robot.blend`](preview/dual_piezo_robot.blend)
 - **5本柱自動監査可視化（上面図・断面図・ベッド配置）**: [`preview/dual_piezo_audit_overview.png`](preview/dual_piezo_audit_overview.png)
 - **5本柱自動監査詳細 JSON**: [`preview/dual_piezo_audit_report.json`](preview/dual_piezo_audit_report.json)
 - **パーツ寸法・重量レポート JSON**: [`preview/dual_piezo_report.json`](preview/dual_piezo_report.json)
